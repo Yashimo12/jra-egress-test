@@ -1,0 +1,35 @@
+name: egress-test
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Egress IP
+        run: |
+          echo "RESULT egress_ip=$(curl -s https://ifconfig.me/ip || echo unknown)"
+      - name: thisweek plain curl
+        run: |
+          code=$(curl -s -o /tmp/a.html -w "%{http_code}" https://www.jra.go.jp/keiba/thisweek/)
+          echo "RESULT thisweek_plain code=$code size=$(stat -c%s /tmp/a.html)"
+      - name: thisweek browser UA
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          code=$(curl -s -o /tmp/b.html -w "%{http_code}" -A "$UA" https://www.jra.go.jp/keiba/thisweek/)
+          echo "RESULT thisweek_browserua code=$code size=$(stat -c%s /tmp/b.html) accessD_links=$(grep -a -o 'accessD' /tmp/b.html | wc -l)"
+      - name: card page browser UA
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          code=$(curl -s -o /tmp/c.html -w "%{http_code}" -A "$UA" "https://www.jra.go.jp/JRADB/accessD.html?CNAME=pw01dde0105202605080120261129/36")
+          echo "RESULT card_browserua code=$code size=$(stat -c%s /tmp/c.html)"
+      - name: thisweek python urllib default
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          try:
+              r = urllib.request.urlopen("https://www.jra.go.jp/keiba/thisweek/", timeout=20)
+              body = r.read()
+              print(f"RESULT thisweek_python code={r.status} size={len(body)}")
+          except Exception as e:
+              print(f"RESULT thisweek_python error={e}")
+          PY
