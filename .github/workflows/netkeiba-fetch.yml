@@ -1,0 +1,32 @@
+name: netkeiba-fetch
+on:
+  workflow_dispatch:
+    inputs:
+      rids:
+        description: "Comma-separated race ids to fetch"
+        required: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch race pages (browser UA, paced)
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          mkdir -p /tmp/pages
+          IFS=',' read -ra RIDS <<< "${{ inputs.rids }}"
+          first=1
+          for rid in "${RIDS[@]}"; do
+            if [ "$first" = "0" ]; then sleep 4; fi
+            first=0
+            code=$(curl -s -o "/tmp/pages/${rid}.html" -w "%{http_code}" -A "$UA" "https://db.netkeiba.com/race/${rid}/")
+            echo "RESULT race_${rid} code=$code size=$(stat -c%s /tmp/pages/${rid}.html)"
+            grep -a -o '<title>[^<]*</title>' "/tmp/pages/${rid}.html" | head -1 || true
+            if [ "$code" != "200" ]; then echo "RESULT abort non-200 at $rid"; exit 1; fi
+          done
+          echo "RESULT done count=${#RIDS[@]}"
+      - name: Save fetched pages as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netkeiba-batch
+          path: /tmp/pages/*.html
+          if-no-files-found: error
