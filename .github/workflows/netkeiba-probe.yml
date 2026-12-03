@@ -1,0 +1,33 @@
+name: netkeiba-probe
+on:
+  workflow_dispatch:
+    inputs:
+      rid:
+        description: "Race id to probe (blocked page)"
+        required: true
+        default: "202404010311"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Egress IP
+        run: |
+          echo "RESULT egress_ip=$(curl -s https://ifconfig.me/ip || echo unknown)"
+      - name: Fetch blocked race page (browser UA)
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          code=$(curl -s -o "/tmp/${{ inputs.rid }}.html" -w "%{http_code}" -A "$UA" "https://db.netkeiba.com/race/${{ inputs.rid }}/")
+          echo "RESULT race_${{ inputs.rid }} code=$code size=$(stat -c%s /tmp/${{ inputs.rid }}.html)"
+          grep -a -o '<title>[^<]*</title>' "/tmp/${{ inputs.rid }}.html" | head -1 || true
+      - name: Fetch control race page (browser UA)
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          code=$(curl -s -o /tmp/202404010312.html -w "%{http_code}" -A "$UA" "https://db.netkeiba.com/race/202404010312/")
+          echo "RESULT race_202404010312 code=$code size=$(stat -c%s /tmp/202404010312.html)"
+          grep -a -o '<title>[^<]*</title>' /tmp/202404010312.html | head -1 || true
+      - name: Save fetched pages as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netkeiba-pages
+          path: /tmp/*.html
+          if-no-files-found: ignore
