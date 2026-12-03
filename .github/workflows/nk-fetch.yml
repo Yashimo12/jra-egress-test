@@ -31,4 +31,5 @@ jobs:
         with:
           name: nk-pages
           path: /tmp/pages/*.html
+          retention-days: 1
           if-no-files-found: ignore

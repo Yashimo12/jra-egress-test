@@ -30,4 +30,5 @@ jobs:
         with:
           name: netkeiba-pages
           path: /tmp/*.html
+          retention-days: 1
           if-no-files-found: ignore

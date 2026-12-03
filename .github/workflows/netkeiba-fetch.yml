@@ -29,4 +29,5 @@ jobs:
         with:
           name: netkeiba-batch
           path: /tmp/pages/*.html
+          retention-days: 1
           if-no-files-found: error
