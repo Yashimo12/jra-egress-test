@@ -1,0 +1,35 @@
+name: jra-post
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Comma-separated name|cname pairs to POST to JRADB accessO"
+        required: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch targets via POST (browser UA, paced, stop on non-200)
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          mkdir -p /tmp/pages
+          IFS=',' read -ra PAIRS <<< "${{ inputs.targets }}"
+          first=1
+          for pair in "${PAIRS[@]}"; do
+            name="${pair%%|*}"
+            cname="${pair#*|}"
+            if [ "$first" = "0" ]; then sleep 4; fi
+            first=0
+            code=$(curl -s -o "/tmp/pages/${name}.html" -w "%{http_code}" -A "$UA" --data-urlencode "CNAME=${cname}" "https://www.jra.go.jp/JRADB/accessO.html")
+            echo "RESULT target_${name} code=$code size=$(stat -c%s /tmp/pages/${name}.html)"
+            if [ "$code" != "200" ]; then echo "RESULT abort at $name code=$code"; exit 1; fi
+          done
+          echo "RESULT done count=${#PAIRS[@]}"
+      - name: Save fetched pages as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jra-pages
+          path: /tmp/pages/*.html
+          retention-days: 1
+          if-no-files-found: ignore
